@@ -1,0 +1,50 @@
+import { NextResponse } from 'next/server'
+import { addPhoto, listPhotos, removePhoto } from '@/lib/gallery-store'
+
+export const dynamic = 'force-dynamic'
+
+const MAX_IMAGE_CHARS = 3_000_000
+const IMAGE_PATTERN = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/
+
+function clean(value: unknown, max: number) {
+  if (typeof value !== 'string') return ''
+  return value.replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, max)
+}
+
+export async function GET() {
+  return NextResponse.json({ photos: listPhotos() })
+}
+
+export async function POST(request: Request) {
+  let body: Record<string, unknown>
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ error: 'Payload harus berupa JSON yang valid.' }, { status: 400 })
+  }
+
+  const author = clean(body.author, 40)
+  const frame = clean(body.frame, 40) || 'Custom'
+  const image = typeof body.image === 'string' ? body.image : ''
+
+  if (!author) return NextResponse.json({ error: 'Nama pembuat wajib diisi.' }, { status: 422 })
+  if (!image || image.length > MAX_IMAGE_CHARS || !IMAGE_PATTERN.test(image)) {
+    return NextResponse.json({ error: 'Gambar tidak valid atau terlalu besar (maks ~2MB).' }, { status: 422 })
+  }
+
+  const photo = addPhoto({
+    id: crypto.randomUUID(),
+    author,
+    frame,
+    image,
+    createdAt: new Date().toISOString(),
+  })
+  return NextResponse.json({ photo }, { status: 201 })
+}
+
+export async function DELETE(request: Request) {
+  const id = new URL(request.url).searchParams.get('id')
+  if (!id) return NextResponse.json({ error: 'Parameter id wajib.' }, { status: 400 })
+  const removed = removePhoto(id)
+  return NextResponse.json({ removed }, { status: removed ? 200 : 404 })
+}
