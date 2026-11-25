@@ -50,6 +50,7 @@ export async function POST(request: Request) {
           creatorName: photo.author,
           frameName: photo.frame,
           createdAt: photo.createdAt,
+          image: photo.image,
         }),
       })
     } catch (error) {
