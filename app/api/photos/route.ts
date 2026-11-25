@@ -39,6 +39,24 @@ export async function POST(request: Request) {
     image,
     createdAt: new Date().toISOString(),
   })
+
+  if (process.env.N8N_WEBHOOK_URL) {
+    try {
+      await fetch(process.env.N8N_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: photo.id,
+          creatorName: photo.author,
+          frameName: photo.frame,
+          createdAt: photo.createdAt,
+        }),
+      })
+    } catch (error) {
+      console.error('Webhook n8n error:', error)
+    }
+  }
+
   return NextResponse.json({ photo }, { status: 201 })
 }
 
