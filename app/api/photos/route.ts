@@ -24,6 +24,7 @@ export async function POST(request: Request) {
   }
 
   const author = clean(body.author, 40)
+  const email = clean(body.email, 100)
   const frame = clean(body.frame, 40) || 'Custom'
   const image = typeof body.image === 'string' ? body.image : ''
 
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
         body: JSON.stringify({
           id: photo.id,
           creatorName: photo.author,
+          visitorEmail: email,
           frameName: photo.frame,
           createdAt: photo.createdAt,
           image: photo.image,

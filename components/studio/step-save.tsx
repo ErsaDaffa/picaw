@@ -17,6 +17,7 @@ export function StepSave({ frame, photos, deco, onBack, onRetake }: Props) {
   const [preview, setPreview] = useState<string | null>(null)
   const [gif, setGif] = useState<string | null>(null)
   const [author, setAuthor] = useState('')
+  const [email, setEmail] = useState('')
   const [busy, setBusy] = useState<'png' | 'gif' | 'gallery' | null>(null)
   const stamp = () => new Date().toISOString().slice(0, 10)
 
@@ -65,8 +66,13 @@ export function StepSave({ frame, photos, deco, onBack, onRetake }: Props) {
     setBusy('gallery')
     try {
       const canvas = await renderStrip({ photos, layout: frame.layout, deco, scale: 520 / geo.width })
-      await save({ author: author.trim(), frame: frame.name, image: canvas.toDataURL('image/jpeg', 0.85) })
-      toast.success('Tersimpan di Galeri Publik!', {
+      await save({
+        author: author.trim(),
+        email: email.trim() || undefined,
+        frame: frame.name,
+        image: canvas.toDataURL('image/jpeg', 0.85),
+      })
+      toast.success(email.trim() ? 'Tersimpan & dikirim ke Gmail!' : 'Tersimpan di Galeri Publik!', {
         action: { label: 'Lihat', onClick: () => router.push('/#gallery') },
       })
     } catch (err) {
@@ -134,6 +140,16 @@ export function StepSave({ frame, photos, deco, onBack, onRetake }: Props) {
             maxLength={40}
             placeholder="Nama kamu / gengmu"
             autoComplete="nickname"
+            className="rounded-full bg-card px-4 py-3 text-sm shadow-soft outline-none focus:ring-2 focus:ring-primary"
+          />
+          <input
+            id="email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            maxLength={100}
+            placeholder="Email kamu (opsional, untuk kirim hasil foto)"
+            autoComplete="email"
             className="rounded-full bg-card px-4 py-3 text-sm shadow-soft outline-none focus:ring-2 focus:ring-primary"
           />
           <button
