@@ -3,7 +3,7 @@ import { addPhoto, listPhotos, removePhoto } from '@/lib/gallery-store'
 
 export const dynamic = 'force-dynamic'
 
-const MAX_IMAGE_CHARS = 3_000_000
+const MAX_IMAGE_CHARS = 8_000_000
 const IMAGE_PATTERN = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/
 
 function clean(value: unknown, max: number) {
@@ -27,19 +27,25 @@ export async function POST(request: Request) {
   const email = clean(body.email, 100)
   const frame = clean(body.frame, 40) || 'Custom'
   const image = typeof body.image === 'string' ? body.image : ''
+  const emailOnly = body.emailOnly === true
 
   if (!author) return NextResponse.json({ error: 'Nama pembuat wajib diisi.' }, { status: 422 })
+  if (emailOnly && !email) return NextResponse.json({ error: 'Alamat Gmail wajib diisi.' }, { status: 422 })
   if (!image || image.length > MAX_IMAGE_CHARS || !IMAGE_PATTERN.test(image)) {
-    return NextResponse.json({ error: 'Gambar tidak valid atau terlalu besar (maks ~2MB).' }, { status: 422 })
+    return NextResponse.json({ error: 'Gambar tidak valid atau terlalu besar.' }, { status: 422 })
   }
 
-  const photo = addPhoto({
+  const photo = {
     id: crypto.randomUUID(),
     author,
     frame,
     image,
     createdAt: new Date().toISOString(),
-  })
+  }
+
+  if (!emailOnly) {
+    addPhoto(photo)
+  }
 
   if (process.env.N8N_WEBHOOK_URL) {
     try {

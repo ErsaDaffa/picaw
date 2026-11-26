@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Download, Film, Loader2, RotateCcw, UploadCloud } from 'lucide-react'
+import { ArrowLeft, Check, Download, Film, Loader2, Mail, RotateCcw, UploadCloud, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Frame } from '@/lib/frames'
 import { canvasToBlob, downloadBlob, getGeometry, makeBoomerangGif, renderStrip, type Decoration } from '@/lib/render-strip'
@@ -18,7 +18,8 @@ export function StepSave({ frame, photos, deco, onBack, onRetake }: Props) {
   const [gif, setGif] = useState<string | null>(null)
   const [author, setAuthor] = useState('')
   const [email, setEmail] = useState('')
-  const [busy, setBusy] = useState<'png' | 'gif' | 'gallery' | null>(null)
+  const [confirmEmail, setConfirmEmail] = useState(false)
+  const [busy, setBusy] = useState<'png' | 'gif' | 'gallery' | 'email' | null>(null)
   const stamp = () => new Date().toISOString().slice(0, 10)
 
   useEffect(() => {
@@ -65,18 +66,50 @@ export function StepSave({ frame, photos, deco, onBack, onRetake }: Props) {
     if (!author.trim()) return toast.error('Isi namamu dulu ya')
     setBusy('gallery')
     try {
-      const canvas = await renderStrip({ photos, layout: frame.layout, deco, scale: 520 / geo.width })
+      const canvas = await renderStrip({ photos, layout: frame.layout, deco, scale: 420 / geo.width })
       await save({
         author: author.trim(),
         email: email.trim() || undefined,
         frame: frame.name,
-        image: canvas.toDataURL('image/jpeg', 0.85),
+        image: canvas.toDataURL('image/jpeg', 0.78),
       })
-      toast.success(email.trim() ? 'Tersimpan & dikirim ke Gmail!' : 'Tersimpan di Galeri Publik!', {
+      toast.success(email.trim() ? 'Tersimpan & terkirim ke Gmail!' : 'Tersimpan di Galeri Publik!', {
         action: { label: 'Lihat', onClick: () => router.push('/#gallery') },
       })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal menyimpan')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  function handleAskSendEmail() {
+    if (!author.trim()) return toast.error('Isi namamu dulu ya')
+    if (!email.trim() || !email.includes('@')) return toast.error('Masukkan alamat Gmail yang valid dulu')
+    setConfirmEmail(true)
+  }
+
+  async function sendEmailOnly() {
+    setConfirmEmail(false)
+    setBusy('email')
+    try {
+      const canvas = await renderStrip({ photos, layout: frame.layout, deco, scale: 420 / geo.width })
+      const res = await fetch('/api/photos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          author: author.trim(),
+          email: email.trim(),
+          frame: frame.name,
+          image: canvas.toDataURL('image/jpeg', 0.78),
+          emailOnly: true,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error ?? 'Gagal mengirim ke Gmail')
+      toast.success(`Hasil foto berhasil dikirim ke ${email.trim()}!`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal mengirim ke Gmail')
     } finally {
       setBusy(null)
     }
@@ -131,7 +164,7 @@ export function StepSave({ frame, photos, deco, onBack, onRetake }: Props) {
 
         <form onSubmit={saveToGallery} className="flex flex-col gap-3 rounded-2xl bg-background p-4">
           <label htmlFor="author" className="text-sm font-medium">
-            Simpan ke Galeri Publik
+            Simpan & Kirim Hasil Foto
           </label>
           <input
             id="author"
@@ -146,12 +179,53 @@ export function StepSave({ frame, photos, deco, onBack, onRetake }: Props) {
             id="email"
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value)
+              setConfirmEmail(false)
+            }}
             maxLength={100}
-            placeholder="Email kamu (opsional, untuk kirim hasil foto)"
+            placeholder="Email Gmail kamu (opsional)"
             autoComplete="email"
             className="rounded-full bg-card px-4 py-3 text-sm shadow-soft outline-none focus:ring-2 focus:ring-primary"
           />
+
+          {confirmEmail ? (
+            <div className="flex flex-col gap-2 rounded-2xl border border-primary/30 bg-primary/10 p-3 text-xs">
+              <p className="font-medium text-foreground">
+                Kirim hasil foto ke <span className="underline">{email.trim()}</span>?
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={sendEmailOnly}
+                  disabled={busy !== null}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-primary px-3 py-2 font-medium text-primary-foreground"
+                >
+                  <Check className="size-3.5" />
+                  Ya, Kirim
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmEmail(false)}
+                  className="flex items-center justify-center gap-1 rounded-full bg-card px-3 py-2 font-medium"
+                >
+                  <X className="size-3.5" />
+                  Batal
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleAskSendEmail}
+              disabled={busy !== null}
+              className="flex items-center justify-center gap-2 rounded-full bg-primary/15 px-5 py-3 text-sm font-medium text-primary hover:bg-primary/25 disabled:opacity-60"
+            >
+              {busy === 'email' ? <Loader2 className="size-4 animate-spin" /> : <Mail className="size-4" aria-hidden="true" />}
+              {busy === 'email' ? 'Mengirim ke Gmail…' : 'Kirim ke Gmail'}
+            </button>
+          )}
+
           <button
             type="submit"
             disabled={busy !== null}
